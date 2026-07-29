@@ -1,0 +1,3 @@
+-- Brinnenfiske initial schema (applied to project mxmulrdnadldscpfgamb)
+-- Profiles, events, participants, shopping, receipts, quiz, chat, diary + RLS + realtime + storage
+-- See README for setup. This file documents the remote schema for the repo.

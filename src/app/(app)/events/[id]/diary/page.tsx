@@ -1,0 +1,35 @@
+import { notFound } from "next/navigation";
+import { createClient } from "@/lib/supabase/server";
+import { EventSubnav } from "@/components/events/event-subnav";
+import { DiaryPanel } from "@/components/events/diary-panel";
+
+export default async function DiaryPage({
+  params,
+}: {
+  params: Promise<{ id: string }>;
+}) {
+  const { id } = await params;
+  const supabase = await createClient();
+
+  const { data: event } = await supabase.from("events").select("title").eq("id", id).single();
+  if (!event) notFound();
+
+  const [{ data: posts }, { data: profiles }] = await Promise.all([
+    supabase
+      .from("diary_posts")
+      .select("*")
+      .eq("event_id", id)
+      .order("created_at", { ascending: false }),
+    supabase.from("profiles").select("id, display_name, email"),
+  ]);
+
+  const profileMap = Object.fromEntries(
+    (profiles || []).map((p) => [p.id, p.display_name || p.email]),
+  );
+
+  return (
+    <EventSubnav eventId={id} title={event.title} active="/diary">
+      <DiaryPanel eventId={id} posts={posts || []} profiles={profileMap} />
+    </EventSubnav>
+  );
+}

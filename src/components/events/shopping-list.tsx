@@ -1,0 +1,289 @@
+"use client";
+
+import { useEffect, useOptimistic, useState, useTransition } from "react";
+import { createClient } from "@/lib/supabase/client";
+import {
+  addShoppingItem,
+  deleteShoppingItem,
+  toggleShoppingItem,
+  uploadReceipt,
+} from "@/app/actions";
+import type { Receipt, ShoppingItem } from "@/types/database";
+
+type ItemWithNames = ShoppingItem & {
+  checked_by_name?: string | null;
+};
+
+export function ShoppingList({
+  eventId,
+  initialItems,
+  initialReceipts,
+  profiles,
+  currentUserId,
+}: {
+  eventId: string;
+  initialItems: ShoppingItem[];
+  initialReceipts: Receipt[];
+  profiles: Record<string, string>;
+  currentUserId: string;
+}) {
+  const [items, setItems] = useState(initialItems);
+  const [receipts, setReceipts] = useState(initialReceipts);
+  const [optimisticItems, setOptimisticItems] = useOptimistic(items);
+  const [error, setError] = useState<string | null>(null);
+  const [pending, startTransition] = useTransition();
+  const [uploadPending, startUpload] = useTransition();
+
+  useEffect(() => {
+    const supabase = createClient();
+    const channel = supabase
+      .channel(`shopping:${eventId}`)
+      .on(
+        "postgres_changes",
+        {
+          event: "*",
+          schema: "public",
+          table: "shopping_items",
+          filter: `event_id=eq.${eventId}`,
+        },
+        (payload) => {
+          if (payload.eventType === "INSERT") {
+            setItems((prev) => {
+              if (prev.some((i) => i.id === (payload.new as ShoppingItem).id)) return prev;
+              return [...prev, payload.new as ShoppingItem];
+            });
+          } else if (payload.eventType === "UPDATE") {
+            setItems((prev) =>
+              prev.map((i) =>
+                i.id === (payload.new as ShoppingItem).id ? (payload.new as ShoppingItem) : i,
+              ),
+            );
+          } else if (payload.eventType === "DELETE") {
+            setItems((prev) => prev.filter((i) => i.id !== (payload.old as ShoppingItem).id));
+          }
+        },
+      )
+      .subscribe();
+
+    return () => {
+      supabase.removeChannel(channel);
+    };
+  }, [eventId]);
+
+  const displayItems = optimisticItems.map((item) => ({
+    ...item,
+    checked_by_name: item.checked_by ? profiles[item.checked_by] : null,
+  })) as ItemWithNames[];
+
+  const unchecked = displayItems.filter((i) => !i.checked);
+  const checked = displayItems.filter((i) => i.checked);
+
+  return (
+    <div className="grid gap-6 lg:grid-cols-[1.3fr_0.7fr]">
+      <section className="surface rounded-3xl p-6">
+        <div className="flex items-center justify-between gap-3">
+          <h2 className="font-display text-2xl text-brand-deep">Inköpslista</h2>
+          <span className="rounded-full bg-brand-soft px-3 py-1 text-xs font-semibold text-brand-deep">
+            Live
+          </span>
+        </div>
+        <p className="mt-2 text-sm text-muted">
+          Bocka av i butiken — alla ser uppdateringen direkt.
+        </p>
+
+        <form
+          className="mt-5 flex flex-col gap-3 sm:flex-row"
+          action={(formData) => {
+            setError(null);
+            startTransition(async () => {
+              const result = await addShoppingItem(eventId, formData);
+              if (result?.error) setError(result.error);
+              else (document.getElementById("add-item-form") as HTMLFormElement | null)?.reset();
+            });
+          }}
+          id="add-item-form"
+        >
+          <input className="input" name="name" placeholder="T.ex. kaffe" required />
+          <input className="input sm:max-w-36" name="quantity" placeholder="Antal" />
+          <button className="btn btn-primary shrink-0" type="submit" disabled={pending}>
+            Lägg till
+          </button>
+        </form>
+        {error && <p className="mt-2 text-sm text-danger">{error}</p>}
+
+        <ul className="mt-6 space-y-2">
+          {unchecked.map((item) => (
+            <ShoppingRow
+              key={item.id}
+              item={item}
+              eventId={eventId}
+              onToggle={(checked) => {
+                startTransition(async () => {
+                  setOptimisticItems(
+                    items.map((i) =>
+                      i.id === item.id
+                        ? {
+                            ...i,
+                            checked,
+                            checked_by: checked ? currentUserId : null,
+                          }
+                        : i,
+                    ),
+                  );
+                  await toggleShoppingItem(item.id, checked, eventId);
+                });
+              }}
+              onDelete={() => {
+                startTransition(async () => {
+                  setOptimisticItems(items.filter((i) => i.id !== item.id));
+                  await deleteShoppingItem(item.id, eventId);
+                });
+              }}
+            />
+          ))}
+        </ul>
+
+        {checked.length > 0 && (
+          <>
+            <h3 className="mt-8 text-sm font-semibold uppercase tracking-wide text-muted">
+              I varukorgen
+            </h3>
+            <ul className="mt-3 space-y-2">
+              {checked.map((item) => (
+                <ShoppingRow
+                  key={item.id}
+                  item={item}
+                  eventId={eventId}
+                  onToggle={(checkedVal) => {
+                    startTransition(async () => {
+                      setOptimisticItems(
+                        items.map((i) =>
+                          i.id === item.id
+                            ? {
+                                ...i,
+                                checked: checkedVal,
+                                checked_by: checkedVal ? currentUserId : null,
+                              }
+                            : i,
+                        ),
+                      );
+                      await toggleShoppingItem(item.id, checkedVal, eventId);
+                    });
+                  }}
+                  onDelete={() => {
+                    startTransition(async () => {
+                      setOptimisticItems(items.filter((i) => i.id !== item.id));
+                      await deleteShoppingItem(item.id, eventId);
+                    });
+                  }}
+                />
+              ))}
+            </ul>
+          </>
+        )}
+
+        {displayItems.length === 0 && (
+          <p className="mt-8 text-center text-muted">Listan är tom — lägg till första varan.</p>
+        )}
+      </section>
+
+      <section className="surface rounded-3xl p-6">
+        <h2 className="font-display text-2xl text-brand-deep">Kvitton</h2>
+        <p className="mt-2 text-sm text-muted">Fota kvittot med mobilen och ladda upp.</p>
+        <form
+          className="mt-5 space-y-3"
+          action={(formData) => {
+            startUpload(async () => {
+              const result = await uploadReceipt(eventId, formData);
+              if (result?.error) setError(result.error);
+              else {
+                setReceipts((prev) => prev);
+                window.location.reload();
+              }
+            });
+          }}
+        >
+          <input
+            className="input"
+            type="file"
+            name="file"
+            accept="image/*,application/pdf"
+            capture="environment"
+            required
+          />
+          <input className="input" name="note" placeholder="Anteckning (valfritt)" />
+          <button className="btn btn-secondary w-full" type="submit" disabled={uploadPending}>
+            {uploadPending ? "Laddar upp…" : "Ladda upp kvitto"}
+          </button>
+        </form>
+
+        <ul className="mt-6 space-y-3">
+          {receipts.map((r) => (
+            <li key={r.id} className="rounded-2xl bg-background px-4 py-3 text-sm">
+              <p className="font-medium">{r.note || "Kvitto"}</p>
+              <p className="text-muted">
+                {new Date(r.created_at).toLocaleString("sv-SE")} ·{" "}
+                {profiles[r.uploaded_by] || "Okänd"}
+              </p>
+              <ReceiptLink path={r.file_path} />
+            </li>
+          ))}
+          {receipts.length === 0 && <p className="text-sm text-muted">Inga kvitton ännu.</p>}
+        </ul>
+      </section>
+    </div>
+  );
+}
+
+function ShoppingRow({
+  item,
+  onToggle,
+  onDelete,
+}: {
+  item: ItemWithNames;
+  eventId: string;
+  onToggle: (checked: boolean) => void;
+  onDelete: () => void;
+}) {
+  return (
+    <li className="flex items-center gap-3 rounded-2xl bg-background px-3 py-3">
+      <input
+        type="checkbox"
+        className="h-5 w-5 accent-[var(--brand)]"
+        checked={item.checked}
+        onChange={(e) => onToggle(e.target.checked)}
+      />
+      <div className="min-w-0 flex-1">
+        <p className={`font-medium ${item.checked ? "text-muted line-through" : ""}`}>
+          {item.name}
+          {item.quantity ? ` · ${item.quantity}` : ""}
+        </p>
+        {item.checked && item.checked_by_name && (
+          <p className="text-xs text-muted">Plockad av {item.checked_by_name}</p>
+        )}
+      </div>
+      <button type="button" className="btn btn-ghost px-2 py-1 text-xs" onClick={onDelete}>
+        Ta bort
+      </button>
+    </li>
+  );
+}
+
+function ReceiptLink({ path }: { path: string }) {
+  const [url, setUrl] = useState<string | null>(null);
+
+  useEffect(() => {
+    const supabase = createClient();
+    supabase.storage
+      .from("receipts")
+      .createSignedUrl(path, 3600)
+      .then(({ data }) => setUrl(data?.signedUrl || null));
+  }, [path]);
+
+  if (!url) return null;
+  return (
+    <a href={url} target="_blank" rel="noreferrer" className="mt-1 inline-block text-brand underline">
+      Visa kvitto
+    </a>
+  );
+}
