@@ -2,7 +2,10 @@ export type Profile = {
   id: string;
   email: string;
   display_name: string | null;
+  role: "admin" | "member";
+  status: "pending" | "approved" | "blocked";
   created_at: string;
+  updated_at?: string;
 };
 
 export type EventStatus = "upcoming" | "active" | "completed";

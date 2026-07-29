@@ -20,7 +20,7 @@ function CheckEmailContent() {
       <h1 className="mt-8 text-2xl font-semibold">Kolla din e-post</h1>
       <p className="mt-3 text-muted leading-relaxed">
         Vi har skickat en bekräftelselänk{email ? ` till ${email}` : ""}. Öppna mejlet och
-        klicka på knappen — du landar sedan inloggad på dashboarden.
+        klicka på knappen. Efter bekräftelse väntar du på att admin godkänner kontot.
       </p>
       <p className="mt-3 text-sm text-muted">
         Ser du inget inom någon minut? Kolla skräppost/spam. Länken fungerar en gång och en

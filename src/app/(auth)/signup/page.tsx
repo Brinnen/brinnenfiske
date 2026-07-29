@@ -17,6 +17,9 @@ export default function SignupPage() {
       </Link>
       <h1 className="mt-8 text-2xl font-semibold">Skapa konto</h1>
       <p className="mt-2 text-muted">Använd samma e-post som du blir inbjuden med.</p>
+      <p className="mt-2 text-sm text-muted">
+        Nya konton måste godkännas av admin innan du kommer in.
+      </p>
 
       <form
         className="mt-8 space-y-4"

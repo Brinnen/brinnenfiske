@@ -19,7 +19,11 @@ export async function updateSession(request: NextRequest) {
   const isResetPassword =
     path === "/reset-password" || path.startsWith("/reset-password/");
   const isProtected =
-    path.startsWith("/dashboard") || path.startsWith("/events");
+    path.startsWith("/dashboard") ||
+    path.startsWith("/events") ||
+    path.startsWith("/admin") ||
+    path.startsWith("/pending") ||
+    path.startsWith("/blocked");
 
   // Logged-out visitors: skip auth network round-trip on public pages.
   if (!hasSupabaseAuthCookie(request)) {

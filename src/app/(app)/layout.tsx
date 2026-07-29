@@ -14,9 +14,14 @@ export default async function AppLayout({
 
   const { data: profile } = await supabase
     .from("profiles")
-    .select("display_name, email")
+    .select("display_name, email, role, status")
     .eq("id", user.id)
     .single();
+
+  if (!profile || profile.status === "pending") redirect("/pending");
+  if (profile.status === "blocked") redirect("/blocked");
+
+  const isAdmin = profile.role === "admin";
 
   return (
     <div className="min-h-screen">
@@ -26,8 +31,13 @@ export default async function AppLayout({
             Brinnenfiske
           </Link>
           <div className="flex items-center gap-3 text-sm">
+            {isAdmin && (
+              <Link href="/admin/users" className="btn btn-ghost px-3 py-2 text-sm">
+                Användare
+              </Link>
+            )}
             <span className="hidden text-muted sm:inline">
-              {profile?.display_name || profile?.email}
+              {profile.display_name || profile.email}
             </span>
             <form action={signOut}>
               <button type="submit" className="btn btn-ghost px-3 py-2 text-sm">
