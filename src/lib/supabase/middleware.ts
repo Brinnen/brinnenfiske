@@ -34,17 +34,26 @@ export async function updateSession(request: NextRequest) {
   } = await supabase.auth.getUser();
 
   const path = request.nextUrl.pathname;
-  const isAuthPage = path.startsWith("/login") || path.startsWith("/signup");
+  const isAuthPage =
+    path === "/login" ||
+    path.startsWith("/login/") ||
+    path === "/signup" ||
+    path.startsWith("/signup/") ||
+    path === "/forgot-password" ||
+    path.startsWith("/forgot-password/");
+  const isResetPassword =
+    path === "/reset-password" || path.startsWith("/reset-password/");
   const isProtected =
     path.startsWith("/dashboard") || path.startsWith("/events");
 
-  if (!user && isProtected) {
+  if (!user && (isProtected || isResetPassword)) {
     const url = request.nextUrl.clone();
-    url.pathname = "/login";
-    url.searchParams.set("next", path);
+    url.pathname = isResetPassword ? "/forgot-password" : "/login";
+    if (!isResetPassword) url.searchParams.set("next", path);
     return NextResponse.redirect(url);
   }
 
+  // Recovery sessions must be able to stay on /reset-password.
   if (user && isAuthPage) {
     const url = request.nextUrl.clone();
     url.pathname = "/dashboard";

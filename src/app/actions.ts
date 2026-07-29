@@ -4,49 +4,25 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
 
-export async function signUp(formData: FormData) {
-  const supabase = await createClient();
-  const email = String(formData.get("email") || "").trim().toLowerCase();
-  const password = String(formData.get("password") || "");
-  const displayName = String(formData.get("display_name") || "").trim();
-
-  if (!email || !password) {
-    return { error: "E-post och lösenord krävs." };
-  }
-
-  const { error } = await supabase.auth.signUp({
-    email,
-    password,
-    options: {
-      data: { display_name: displayName || email.split("@")[0] },
-      emailRedirectTo: `${process.env.NEXT_PUBLIC_SITE_URL}/auth/callback`,
-    },
-  });
-
-  if (error) return { error: error.message };
-
-  // Link any invitations matching this email
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
-  if (user) {
-    await supabase
-      .from("event_participants")
-      .update({ user_id: user.id, joined_at: new Date().toISOString() })
-      .eq("email", email)
-      .is("user_id", null);
-  }
-
-  redirect("/dashboard");
-}
-
 export async function signIn(formData: FormData) {
   const supabase = await createClient();
   const email = String(formData.get("email") || "").trim().toLowerCase();
   const password = String(formData.get("password") || "");
 
   const { error } = await supabase.auth.signInWithPassword({ email, password });
-  if (error) return { error: error.message };
+  if (error) {
+    if (/confirm|verify|not confirmed/i.test(error.message)) {
+      return {
+        error: "E-postadressen är inte bekräftad ännu. Kolla din inkorg (och skräppost).",
+        needsConfirmation: true as const,
+        email,
+      };
+    }
+    if (/invalid login|invalid credentials|wrong password/i.test(error.message)) {
+      return { error: "Fel e-post eller lösenord." };
+    }
+    return { error: error.message };
+  }
 
   const {
     data: { user },

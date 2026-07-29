@@ -1,0 +1,55 @@
+<!DOCTYPE html>
+<html lang="sv">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Bekräfta din e-post – Brinnenfiske</title>
+  </head>
+  <body style="margin:0;padding:0;background:#eef5f1;">
+    <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="background:#eef5f1;padding:40px 16px;">
+      <tr>
+        <td align="center">
+          <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="max-width:560px;background:#ffffff;border:1px solid #d5e0da;border-radius:28px;overflow:hidden;">
+            <tr>
+              <td style="background:linear-gradient(165deg,#0f3d2c 0%,#1f6b4a 42%,#2a6f7c 100%);padding:40px 36px;color:#ffffff;">
+                <p style="margin:0;font-size:12px;letter-spacing:0.22em;text-transform:uppercase;opacity:0.78;font-family:Helvetica,Arial,sans-serif;">Brinnenfiske</p>
+                <h1 style="margin:14px 0 0;font-size:34px;line-height:1.12;font-weight:normal;font-family:Georgia,'Times New Roman',serif;">Bekräfta din e-post</h1>
+                <p style="margin:14px 0 0;font-size:15px;line-height:1.55;opacity:0.9;font-family:Helvetica,Arial,sans-serif;">
+                  Ett klick bort från släktens fiskeresor.
+                </p>
+              </td>
+            </tr>
+            <tr>
+              <td style="padding:36px;color:#14221c;font-family:Helvetica,Arial,sans-serif;">
+                <p style="margin:0 0 16px;font-size:16px;line-height:1.6;color:#5d6f66;">
+                  Hej{{ if .Data.display_name }} {{ .Data.display_name }}{{ end }}!
+                </p>
+                <p style="margin:0 0 28px;font-size:16px;line-height:1.65;">
+                  Ett konto har skapats för <strong style="color:#0f3d2c;">{{ .Email }}</strong>.
+                  Bekräfta adressen så kommer du in till listor, chat och dagbok.
+                </p>
+                <p style="margin:0 0 28px;text-align:center;">
+                  <a href="{{ .SiteURL }}/auth/confirm?token_hash={{ .TokenHash }}&amp;type=email&amp;next=/dashboard"
+                     style="display:inline-block;background:#1f6b4a;color:#ffffff;text-decoration:none;padding:15px 30px;border-radius:999px;font-weight:700;font-size:15px;">
+                    Bekräfta e-post
+                  </a>
+                </p>
+                <p style="margin:0 0 8px;font-size:13px;line-height:1.5;color:#5d6f66;">
+                  Om knappen inte fungerar, kopiera länken:
+                </p>
+                <p style="margin:0;font-size:12px;line-height:1.5;word-break:break-all;color:#2a6f7c;">
+                  {{ .SiteURL }}/auth/confirm?token_hash={{ .TokenHash }}&amp;type=email&amp;next=/dashboard
+                </p>
+              </td>
+            </tr>
+            <tr>
+              <td style="padding:0 36px 32px;font-family:Helvetica,Arial,sans-serif;font-size:12px;line-height:1.5;color:#5d6f66;">
+                Skickat från Brinnenfiske. Om du inte skapade kontot kan du ignorera mejlet.
+              </td>
+            </tr>
+          </table>
+        </td>
+      </tr>
+    </table>
+  </body>
+</html>

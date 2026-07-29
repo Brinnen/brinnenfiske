@@ -1,11 +1,17 @@
 "use client";
 
 import Link from "next/link";
-import { useState, useTransition } from "react";
+import { useRouter, useSearchParams } from "next/navigation";
+import { Suspense, useState, useTransition } from "react";
 import { signIn } from "@/app/actions";
 
-export default function LoginPage() {
-  const [error, setError] = useState<string | null>(null);
+function LoginForm() {
+  const router = useRouter();
+  const params = useSearchParams();
+  const rawError = params.get("error");
+  const [error, setError] = useState<string | null>(
+    rawError ? decodeURIComponent(rawError.replace(/\+/g, " ")) : null,
+  );
   const [pending, startTransition] = useTransition();
 
   return (
@@ -19,12 +25,18 @@ export default function LoginPage() {
       <form
         className="mt-8 space-y-4"
         action={(formData) => {
+          setError(null);
           startTransition(async () => {
             const result = await signIn(formData);
+            if (result?.needsConfirmation && result.email) {
+              router.push(`/signup/check-email?email=${encodeURIComponent(result.email)}`);
+              return;
+            }
             if (result?.error) setError(result.error);
           });
         }}
       >
+        <input type="hidden" name="next" value={params.get("next") || "/dashboard"} />
         <label className="block space-y-1.5">
           <span className="text-sm font-medium">E-post</span>
           <input className="input" type="email" name="email" required autoComplete="email" />
@@ -46,6 +58,12 @@ export default function LoginPage() {
         </button>
       </form>
 
+      <p className="mt-4 text-sm">
+        <Link href="/forgot-password" className="font-semibold text-brand">
+          Glömt lösenord?
+        </Link>
+      </p>
+
       <p className="mt-6 text-sm text-muted">
         Inget konto?{" "}
         <Link href="/signup" className="font-semibold text-brand">
@@ -53,5 +71,13 @@ export default function LoginPage() {
         </Link>
       </p>
     </main>
+  );
+}
+
+export default function LoginPage() {
+  return (
+    <Suspense fallback={<main className="p-8 text-muted">Laddar…</main>}>
+      <LoginForm />
+    </Suspense>
   );
 }

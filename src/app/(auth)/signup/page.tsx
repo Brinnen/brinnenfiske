@@ -1,10 +1,12 @@
 "use client";
 
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { useState, useTransition } from "react";
-import { signUp } from "@/app/actions";
+import { signUp } from "@/app/auth-actions";
 
 export default function SignupPage() {
+  const router = useRouter();
   const [error, setError] = useState<string | null>(null);
   const [pending, startTransition] = useTransition();
 
@@ -19,9 +21,19 @@ export default function SignupPage() {
       <form
         className="mt-8 space-y-4"
         action={(formData) => {
+          setError(null);
           startTransition(async () => {
             const result = await signUp(formData);
-            if (result?.error) setError(result.error);
+            if (result && "error" in result && result.error) {
+              setError(result.error);
+              return;
+            }
+            if (result && "needsConfirmation" in result && result.needsConfirmation) {
+              router.push(`/signup/check-email?email=${encodeURIComponent(result.email)}`);
+              return;
+            }
+            router.push("/dashboard");
+            router.refresh();
           });
         }}
       >
