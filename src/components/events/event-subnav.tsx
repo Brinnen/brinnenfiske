@@ -4,6 +4,7 @@ import { ReactNode } from "react";
 const tabs = [
   { href: "", label: "Översikt" },
   { href: "/shopping", label: "Inköpslista" },
+  { href: "/photos", label: "Bilder" },
   { href: "/quiz", label: "Quiz" },
   { href: "/chat", label: "Chatt" },
   { href: "/diary", label: "Dagbok" },
@@ -29,7 +30,7 @@ export function EventSubnav({
       <nav className="mt-6 flex gap-1 overflow-x-auto border-b border-border pb-px">
         {tabs.map((tab) => {
           const path = `/events/${eventId}${tab.href}`;
-          const isActive = tab.href === active || (active === "" && tab.href === "");
+          const isActive = tab.href === active;
           return (
             <Link
               key={tab.href}

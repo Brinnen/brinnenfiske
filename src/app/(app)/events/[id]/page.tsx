@@ -5,10 +5,12 @@ import { sv } from "date-fns/locale";
 import { createClient } from "@/lib/supabase/server";
 import { InviteForm } from "@/components/events/invite-form";
 import { StatusControls } from "@/components/events/status-controls";
+import { JoinEventButton } from "@/components/events/join-and-camera";
 
 const tabs = [
   { href: "", label: "Översikt" },
   { href: "/shopping", label: "Inköpslista" },
+  { href: "/photos", label: "Bilder" },
   { href: "/quiz", label: "Quiz" },
   { href: "/chat", label: "Chatt" },
   { href: "/diary", label: "Dagbok" },
@@ -34,6 +36,7 @@ export default async function EventPage({
     .eq("event_id", id)
     .order("invited_at");
 
+  const isMember = participants?.some((p) => p.user_id === user?.id);
   const isOwner = participants?.some((p) => p.user_id === user?.id && p.role === "owner");
 
   return (
@@ -53,21 +56,32 @@ export default async function EventPage({
             {event.location ? ` · ${event.location}` : ""}
           </p>
         </div>
-        {isOwner && <StatusControls eventId={id} status={event.status} />}
+        <div className="flex flex-wrap items-center gap-3">
+          {!isMember && <JoinEventButton eventId={id} />}
+          {isOwner && <StatusControls eventId={id} status={event.status} />}
+        </div>
       </div>
 
-      <nav className="mt-8 flex gap-1 overflow-x-auto border-b border-border pb-px">
-        {tabs.map((tab) => (
-          <Link
-            key={tab.href}
-            href={`/events/${id}${tab.href}`}
-            className="nav-link whitespace-nowrap px-4 py-3"
-            data-active={tab.href === "" ? "true" : "false"}
-          >
-            {tab.label}
-          </Link>
-        ))}
-      </nav>
+      {!isMember && (
+        <p className="mt-4 rounded-2xl bg-brand-soft px-4 py-3 text-sm text-brand-deep">
+          Du är inte med ännu. Gå med för att använda inköpslista, bilder, quiz, chatt och dagbok.
+        </p>
+      )}
+
+      {isMember && (
+        <nav className="mt-8 flex gap-1 overflow-x-auto border-b border-border pb-px">
+          {tabs.map((tab) => (
+            <Link
+              key={tab.href}
+              href={`/events/${id}${tab.href}`}
+              className="nav-link whitespace-nowrap px-4 py-3"
+              data-active={tab.href === "" ? "true" : "false"}
+            >
+              {tab.label}
+            </Link>
+          ))}
+        </nav>
+      )}
 
       <div className="mt-8 grid gap-6 lg:grid-cols-[1.2fr_0.8fr]">
         <section className="surface rounded-3xl p-6">
@@ -77,7 +91,7 @@ export default async function EventPage({
           </p>
           {event.status === "completed" && (
             <p className="mt-4 rounded-2xl bg-brand-soft px-4 py-3 text-sm text-brand-deep">
-              Evenemanget är avslutat. Chatt, dagbok, quiz och inköpslista bevaras här.
+              Evenemanget är avslutat. Chatt, dagbok, quiz, bilder och inköpslista bevaras här.
             </p>
           )}
         </section>
@@ -92,7 +106,7 @@ export default async function EventPage({
                   <p className="text-muted">{p.email}</p>
                 </div>
                 <span className="rounded-full bg-background px-2.5 py-1 text-xs text-muted">
-                  {p.user_id ? "Kopplad" : "Inbjuden"}
+                  {p.user_id ? "Med" : "Inbjuden"}
                   {p.role === "owner" ? " · ägare" : ""}
                 </span>
               </li>

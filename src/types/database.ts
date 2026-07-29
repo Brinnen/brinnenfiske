@@ -42,6 +42,16 @@ export type ShoppingItem = {
   updated_at: string;
 };
 
+export type EventPhoto = {
+  id: string;
+  event_id: string;
+  uploaded_by: string;
+  file_path: string;
+  mime_type: string | null;
+  caption: string | null;
+  created_at: string;
+};
+
 export type Receipt = {
   id: string;
   event_id: string;

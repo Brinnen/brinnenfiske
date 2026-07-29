@@ -180,6 +180,60 @@ export async function inviteParticipant(eventId: string, formData: FormData) {
 
   if (error) return { error: error.message };
   revalidatePath(`/events/${eventId}`);
+  revalidatePath("/dashboard");
+  return { ok: true };
+}
+
+export async function joinEvent(eventId: string) {
+  const supabase = await createClient();
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
+  if (!user?.email) return { error: "Ej inloggad." };
+
+  const { data: profile } = await supabase
+    .from("profiles")
+    .select("email, display_name")
+    .eq("id", user.id)
+    .single();
+
+  const email = (profile?.email || user.email).toLowerCase();
+
+  const { data: existing } = await supabase
+    .from("event_participants")
+    .select("id, user_id")
+    .eq("event_id", eventId)
+    .ilike("email", email)
+    .maybeSingle();
+
+  if (existing?.user_id === user.id) {
+    return { ok: true };
+  }
+
+  if (existing) {
+    const { error } = await supabase
+      .from("event_participants")
+      .update({
+        user_id: user.id,
+        display_name: profile?.display_name,
+        joined_at: new Date().toISOString(),
+      })
+      .eq("id", existing.id);
+    if (error) return { error: error.message };
+  } else {
+    const { error } = await supabase.from("event_participants").insert({
+      event_id: eventId,
+      email,
+      user_id: user.id,
+      display_name: profile?.display_name,
+      role: "participant",
+      joined_at: new Date().toISOString(),
+    });
+    if (error) return { error: error.message };
+  }
+
+  revalidatePath(`/events/${eventId}`);
+  revalidatePath("/dashboard");
   return { ok: true };
 }
 
@@ -236,6 +290,7 @@ export async function deleteShoppingItem(itemId: string, eventId: string) {
 }
 
 export async function uploadReceipt(eventId: string, formData: FormData) {
+  const { isAllowedImage, fileExtension } = await import("@/lib/media");
   const supabase = await createClient();
   const {
     data: { user },
@@ -245,13 +300,16 @@ export async function uploadReceipt(eventId: string, formData: FormData) {
   const file = formData.get("file") as File | null;
   const note = String(formData.get("note") || "").trim();
   if (!file || file.size === 0) return { error: "Välj en bild av kvittot." };
+  if (!isAllowedImage(file) && file.type !== "application/pdf") {
+    return { error: "Formatet stöds inte. Använd JPEG, PNG, HEIC, WebP eller PDF." };
+  }
 
-  const ext = file.name.split(".").pop() || "jpg";
+  const ext = fileExtension(file);
   const path = `${eventId}/${user.id}/${Date.now()}.${ext}`;
 
   const { error: uploadError } = await supabase.storage
     .from("receipts")
-    .upload(path, file, { contentType: file.type, upsert: false });
+    .upload(path, file, { contentType: file.type || "image/jpeg", upsert: false });
 
   if (uploadError) return { error: uploadError.message };
 
@@ -264,6 +322,60 @@ export async function uploadReceipt(eventId: string, formData: FormData) {
 
   if (error) return { error: error.message };
   revalidatePath(`/events/${eventId}/shopping`);
+  return { ok: true };
+}
+
+export async function uploadEventPhoto(eventId: string, formData: FormData) {
+  const { isAllowedImage, fileExtension } = await import("@/lib/media");
+  const supabase = await createClient();
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
+  if (!user) return { error: "Ej inloggad." };
+
+  const file = formData.get("file") as File | null;
+  const caption = String(formData.get("caption") || "").trim();
+  if (!file || file.size === 0) return { error: "Välj eller ta en bild." };
+  if (!isAllowedImage(file)) {
+    return { error: "Formatet stöds inte. Använd JPEG, PNG, HEIC, HEIF, WebP eller AVIF." };
+  }
+  if (file.size > 20 * 1024 * 1024) {
+    return { error: "Bilden är för stor (max 20 MB)." };
+  }
+
+  const ext = fileExtension(file);
+  const path = `${eventId}/${user.id}/${Date.now()}.${ext}`;
+
+  const { error: uploadError } = await supabase.storage
+    .from("event-photos")
+    .upload(path, file, { contentType: file.type || "image/jpeg", upsert: false });
+
+  if (uploadError) return { error: uploadError.message };
+
+  const { error } = await supabase.from("event_photos").insert({
+    event_id: eventId,
+    uploaded_by: user.id,
+    file_path: path,
+    mime_type: file.type || null,
+    caption: caption || null,
+  });
+
+  if (error) return { error: error.message };
+  revalidatePath(`/events/${eventId}/photos`);
+  return { ok: true };
+}
+
+export async function deleteEventPhoto(photoId: string, eventId: string, filePath: string) {
+  const supabase = await createClient();
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
+  if (!user) return { error: "Ej inloggad." };
+
+  await supabase.storage.from("event-photos").remove([filePath]);
+  const { error } = await supabase.from("event_photos").delete().eq("id", photoId);
+  if (error) return { error: error.message };
+  revalidatePath(`/events/${eventId}/photos`);
   return { ok: true };
 }
 

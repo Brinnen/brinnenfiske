@@ -15,69 +15,103 @@ export default async function DashboardPage() {
     data: { user },
   } = await supabase.auth.getUser();
 
-  const { data: memberships } = await supabase
-    .from("event_participants")
-    .select("event_id, role, events(*)")
-    .or(`user_id.eq.${user!.id},email.ilike."${user!.email}"`);
+  const [{ data: allEvents }, { data: memberships }] = await Promise.all([
+    supabase.from("events").select("*").order("start_date", { ascending: false }),
+    supabase
+      .from("event_participants")
+      .select("event_id, role")
+      .eq("user_id", user!.id),
+  ]);
 
-  const events = (memberships || [])
-    .map((m) => {
-      const event = Array.isArray(m.events) ? m.events[0] : m.events;
-      return event
-        ? { ...event, role: m.role as string }
-        : null;
-    })
-    .filter(Boolean)
-    .sort((a, b) => String(b!.start_date).localeCompare(String(a!.start_date)));
+  const membershipMap = new Map(
+    (memberships || []).map((m) => [m.event_id, m.role as string]),
+  );
+
+  const joined = (allEvents || []).filter((e) => membershipMap.has(e.id));
+  const available = (allEvents || []).filter((e) => !membershipMap.has(e.id));
 
   return (
     <div>
       <div className="flex flex-wrap items-end justify-between gap-4">
         <div>
-          <h1 className="font-display text-4xl text-brand-deep">Dina evenemang</h1>
-          <p className="mt-2 text-muted">Fiskeresor och andra äventyr med släkten.</p>
+          <h1 className="font-display text-4xl text-brand-deep">Evenemang</h1>
+          <p className="mt-2 text-muted">
+            Alla fiskeresor syns här — gå med i de du vill vara med på.
+          </p>
         </div>
         <Link href="/events/new" className="btn btn-primary">
           Nytt evenemang
         </Link>
       </div>
 
-      {events.length === 0 ? (
-        <div className="surface mt-10 rounded-3xl p-10 text-center">
-          <p className="font-display text-2xl text-brand-deep">Inga evenemang ännu</p>
-          <p className="mt-2 text-muted">Skapa den första fiskeresan eller vänta på en inbjudan.</p>
-          <Link href="/events/new" className="btn btn-primary mt-6">
-            Skapa evenemang
-          </Link>
-        </div>
-      ) : (
-        <ul className="mt-8 grid gap-4 sm:grid-cols-2">
-          {events.map((event) => (
-            <li key={event!.id}>
-              <Link
-                href={`/events/${event!.id}`}
-                className="surface block rounded-3xl p-6 transition hover:-translate-y-0.5"
-              >
-                <div className="flex items-start justify-between gap-3">
-                  <h2 className="font-display text-2xl text-brand-deep">{event!.title}</h2>
-                  <span className="rounded-full bg-brand-soft px-3 py-1 text-xs font-semibold text-brand-deep">
-                    {statusLabel[event!.status] || event!.status}
-                  </span>
-                </div>
-                <p className="mt-3 text-sm text-muted">
-                  {format(parseISO(event!.start_date), "d MMMM yyyy", { locale: sv })}
-                  {event!.end_date
-                    ? ` – ${format(parseISO(event!.end_date), "d MMMM yyyy", { locale: sv })}`
-                    : ""}
-                </p>
-                {event!.location && (
-                  <p className="mt-1 text-sm text-muted">{event!.location}</p>
-                )}
-              </Link>
-            </li>
-          ))}
-        </ul>
-      )}
+      <section className="mt-10">
+        <h2 className="font-display text-2xl text-brand-deep">Dina evenemang</h2>
+        {joined.length === 0 ? (
+          <p className="mt-4 text-muted">Du är inte med i något ännu.</p>
+        ) : (
+          <EventGrid events={joined} membershipMap={membershipMap} />
+        )}
+      </section>
+
+      <section className="mt-12">
+        <h2 className="font-display text-2xl text-brand-deep">Öppna att gå med i</h2>
+        {available.length === 0 ? (
+          <p className="mt-4 text-muted">Inga fler evenemang just nu.</p>
+        ) : (
+          <EventGrid events={available} membershipMap={membershipMap} showJoinHint />
+        )}
+      </section>
     </div>
+  );
+}
+
+function EventGrid({
+  events,
+  membershipMap,
+  showJoinHint,
+}: {
+  events: Array<{
+    id: string;
+    title: string;
+    status: string;
+    start_date: string;
+    end_date: string | null;
+    location: string | null;
+  }>;
+  membershipMap: Map<string, string>;
+  showJoinHint?: boolean;
+}) {
+  return (
+    <ul className="mt-4 grid gap-4 sm:grid-cols-2">
+      {events.map((event) => (
+        <li key={event.id}>
+          <Link
+            href={`/events/${event.id}`}
+            className="surface block rounded-3xl p-6 transition hover:-translate-y-0.5"
+          >
+            <div className="flex items-start justify-between gap-3">
+              <h3 className="font-display text-2xl text-brand-deep">{event.title}</h3>
+              <span className="rounded-full bg-brand-soft px-3 py-1 text-xs font-semibold text-brand-deep">
+                {showJoinHint
+                  ? "Öppen"
+                  : statusLabel[event.status] || event.status}
+              </span>
+            </div>
+            <p className="mt-3 text-sm text-muted">
+              {format(parseISO(event.start_date), "d MMMM yyyy", { locale: sv })}
+              {event.end_date
+                ? ` – ${format(parseISO(event.end_date), "d MMMM yyyy", { locale: sv })}`
+                : ""}
+            </p>
+            {event.location && <p className="mt-1 text-sm text-muted">{event.location}</p>}
+            {showJoinHint ? (
+              <p className="mt-3 text-sm font-semibold text-brand">Öppna och gå med →</p>
+            ) : membershipMap.get(event.id) === "owner" ? (
+              <p className="mt-3 text-xs text-muted">Du är ägare</p>
+            ) : null}
+          </Link>
+        </li>
+      ))}
+    </ul>
   );
 }

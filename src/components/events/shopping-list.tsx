@@ -9,6 +9,7 @@ import {
   uploadReceipt,
 } from "@/app/actions";
 import type { Receipt, ShoppingItem } from "@/types/database";
+import { CameraUpload } from "@/components/events/join-and-camera";
 
 type ItemWithNames = ShoppingItem & {
   checked_by_name?: string | null;
@@ -28,11 +29,10 @@ export function ShoppingList({
   currentUserId: string;
 }) {
   const [items, setItems] = useState(initialItems);
-  const [receipts, setReceipts] = useState(initialReceipts);
+  const [receipts] = useState(initialReceipts);
   const [optimisticItems, setOptimisticItems] = useOptimistic(items);
   const [error, setError] = useState<string | null>(null);
   const [pending, startTransition] = useTransition();
-  const [uploadPending, startUpload] = useTransition();
 
   useEffect(() => {
     const supabase = createClient();
@@ -189,33 +189,19 @@ export function ShoppingList({
 
       <section className="surface rounded-3xl p-6">
         <h2 className="font-display text-2xl text-brand-deep">Kvitton</h2>
-        <p className="mt-2 text-sm text-muted">Fota kvittot med mobilen och ladda upp.</p>
-        <form
-          className="mt-5 space-y-3"
-          action={(formData) => {
-            startUpload(async () => {
+        <p className="mt-2 text-sm text-muted">Fota kvittot med mobilen eller välj från biblioteket.</p>
+        <div className="mt-5">
+          <CameraUpload
+            eventId={eventId}
+            captionName="note"
+            submitLabel="Ladda upp kvitto"
+            onUpload={async (formData) => {
               const result = await uploadReceipt(eventId, formData);
-              if (result?.error) setError(result.error);
-              else {
-                setReceipts((prev) => prev);
-                window.location.reload();
-              }
-            });
-          }}
-        >
-          <input
-            className="input"
-            type="file"
-            name="file"
-            accept="image/*,application/pdf"
-            capture="environment"
-            required
+              if (!result?.error) window.location.reload();
+              return result;
+            }}
           />
-          <input className="input" name="note" placeholder="Anteckning (valfritt)" />
-          <button className="btn btn-secondary w-full" type="submit" disabled={uploadPending}>
-            {uploadPending ? "Laddar upp…" : "Ladda upp kvitto"}
-          </button>
-        </form>
+        </div>
 
         <ul className="mt-6 space-y-3">
           {receipts.map((r) => (
