@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useOptimistic, useState, useTransition } from "react";
+import { useRouter } from "next/navigation";
 import { createClient } from "@/lib/supabase/client";
 import {
   addShoppingItem,
@@ -9,7 +10,7 @@ import {
   uploadReceipt,
 } from "@/app/actions";
 import type { Receipt, ShoppingItem } from "@/types/database";
-import { CameraUpload } from "@/components/events/join-and-camera";
+import { CameraUpload } from "@/components/events/camera-upload";
 
 type ItemWithNames = ShoppingItem & {
   checked_by_name?: string | null;
@@ -19,20 +20,30 @@ export function ShoppingList({
   eventId,
   initialItems,
   initialReceipts,
+  initialReceiptUrls = {},
   profiles,
   currentUserId,
 }: {
   eventId: string;
   initialItems: ShoppingItem[];
   initialReceipts: Receipt[];
+  initialReceiptUrls?: Record<string, string>;
   profiles: Record<string, string>;
   currentUserId: string;
 }) {
+  const router = useRouter();
   const [items, setItems] = useState(initialItems);
-  const [receipts] = useState(initialReceipts);
+  const [receipts, setReceipts] = useState(initialReceipts);
+  const [receiptUrls, setReceiptUrls] = useState(initialReceiptUrls);
   const [optimisticItems, setOptimisticItems] = useOptimistic(items);
   const [error, setError] = useState<string | null>(null);
   const [pending, startTransition] = useTransition();
+
+  useEffect(() => {
+    setItems(initialItems);
+    setReceipts(initialReceipts);
+    setReceiptUrls(initialReceiptUrls);
+  }, [initialItems, initialReceipts, initialReceiptUrls]);
 
   useEffect(() => {
     const supabase = createClient();
@@ -70,6 +81,42 @@ export function ShoppingList({
     };
   }, [eventId]);
 
+  useEffect(() => {
+    const missing = receipts.filter((receipt) => !receiptUrls[receipt.id]);
+    if (missing.length === 0) return;
+
+    const supabase = createClient();
+    let cancelled = false;
+
+    async function loadUrls() {
+      const { data } = await supabase.storage
+        .from("receipts")
+        .createSignedUrls(
+          missing.map((receipt) => receipt.file_path),
+          3600,
+        );
+      if (cancelled || !data) return;
+
+      const byPath = new Map(
+        missing.map((receipt) => [receipt.file_path, receipt.id] as const),
+      );
+      const next: Record<string, string> = {};
+      for (const entry of data) {
+        if (!entry.path || !entry.signedUrl) continue;
+        const id = byPath.get(entry.path);
+        if (id) next[id] = entry.signedUrl;
+      }
+      if (Object.keys(next).length) {
+        setReceiptUrls((prev) => ({ ...prev, ...next }));
+      }
+    }
+
+    loadUrls();
+    return () => {
+      cancelled = true;
+    };
+  }, [receipts, receiptUrls]);
+
   const displayItems = optimisticItems.map((item) => ({
     ...item,
     category: item.category || "buy",
@@ -92,7 +139,6 @@ export function ShoppingList({
             <ShoppingRow
               key={item.id}
               item={item}
-              eventId={eventId}
               onToggle={(checked) => {
                 startTransition(async () => {
                   setOptimisticItems(
@@ -128,7 +174,6 @@ export function ShoppingList({
                 <ShoppingRow
                   key={item.id}
                   item={item}
-                  eventId={eventId}
                   onToggle={(checkedVal) => {
                     startTransition(async () => {
                       setOptimisticItems(
@@ -218,7 +263,7 @@ export function ShoppingList({
             submitLabel="Ladda upp kvitto"
             onUpload={async (formData) => {
               const result = await uploadReceipt(eventId, formData);
-              if (!result?.error) window.location.reload();
+              if (!result?.error) router.refresh();
               return result;
             }}
           />
@@ -232,7 +277,16 @@ export function ShoppingList({
                 {new Date(r.created_at).toLocaleString("sv-SE")} ·{" "}
                 {profiles[r.uploaded_by] || "Okänd"}
               </p>
-              <ReceiptLink path={r.file_path} />
+              {receiptUrls[r.id] && (
+                <a
+                  href={receiptUrls[r.id]}
+                  target="_blank"
+                  rel="noreferrer"
+                  className="mt-1 inline-block text-brand underline"
+                >
+                  Visa kvitto
+                </a>
+              )}
             </li>
           ))}
           {receipts.length === 0 && <p className="text-sm text-muted">Inga kvitton ännu.</p>}
@@ -248,7 +302,6 @@ function ShoppingRow({
   onDelete,
 }: {
   item: ItemWithNames;
-  eventId: string;
   onToggle: (checked: boolean) => void;
   onDelete: () => void;
 }) {
@@ -273,24 +326,5 @@ function ShoppingRow({
         Ta bort
       </button>
     </li>
-  );
-}
-
-function ReceiptLink({ path }: { path: string }) {
-  const [url, setUrl] = useState<string | null>(null);
-
-  useEffect(() => {
-    const supabase = createClient();
-    supabase.storage
-      .from("receipts")
-      .createSignedUrl(path, 3600)
-      .then(({ data }) => setUrl(data?.signedUrl || null));
-  }, [path]);
-
-  if (!url) return null;
-  return (
-    <a href={url} target="_blank" rel="noreferrer" className="mt-1 inline-block text-brand underline">
-      Visa kvitto
-    </a>
   );
 }

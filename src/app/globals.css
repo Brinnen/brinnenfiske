@@ -94,30 +94,32 @@ a {
   }
 }
 
-.animate-rise {
-  animation: rise-in 0.7s ease both;
-}
+@media (prefers-reduced-motion: no-preference) {
+  .animate-rise {
+    animation: rise-in 0.7s ease both;
+  }
 
-.animate-rise-delay {
-  animation: rise-in 0.8s ease 0.12s both;
-}
+  .animate-rise-delay {
+    animation: rise-in 0.8s ease 0.12s both;
+  }
 
-.animate-drift {
-  animation: drift 7s ease-in-out infinite;
-}
+  .animate-drift {
+    animation: drift 7s ease-in-out infinite;
+  }
 
-.hero-ripple::before,
-.hero-ripple::after {
-  content: "";
-  position: absolute;
-  inset: 18% 22%;
-  border: 1px solid rgba(255, 255, 255, 0.28);
-  border-radius: 999px;
-  animation: ripple 4.5s ease-out infinite;
-}
+  .hero-ripple::before,
+  .hero-ripple::after {
+    content: "";
+    position: absolute;
+    inset: 18% 22%;
+    border: 1px solid rgba(255, 255, 255, 0.28);
+    border-radius: 999px;
+    animation: ripple 4.5s ease-out infinite;
+  }
 
-.hero-ripple::after {
-  animation-delay: 1.5s;
+  .hero-ripple::after {
+    animation-delay: 1.5s;
+  }
 }
 
 .surface {

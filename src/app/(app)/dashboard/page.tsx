@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { format, parseISO } from "date-fns";
 import { sv } from "date-fns/locale";
-import { createClient } from "@/lib/supabase/server";
+import { createClient, getUser } from "@/lib/supabase/server";
 
 const statusLabel: Record<string, string> = {
   upcoming: "Kommande",
@@ -11,12 +11,13 @@ const statusLabel: Record<string, string> = {
 
 export default async function DashboardPage() {
   const supabase = await createClient();
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
+  const user = await getUser();
 
   const [{ data: allEvents }, { data: memberships }] = await Promise.all([
-    supabase.from("events").select("*").order("start_date", { ascending: false }),
+    supabase
+      .from("events")
+      .select("id, title, status, start_date, end_date, location")
+      .order("start_date", { ascending: false }),
     supabase
       .from("event_participants")
       .select("event_id, role")

@@ -2,10 +2,10 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { format, parseISO } from "date-fns";
 import { sv } from "date-fns/locale";
-import { createClient } from "@/lib/supabase/server";
+import { createClient, getUser } from "@/lib/supabase/server";
 import { InviteForm } from "@/components/events/invite-form";
 import { StatusControls } from "@/components/events/status-controls";
-import { JoinEventButton } from "@/components/events/join-and-camera";
+import { JoinEventButton } from "@/components/events/join-event-button";
 
 const tabs = [
   { href: "", label: "Översikt" },
@@ -23,18 +23,21 @@ export default async function EventPage({
 }) {
   const { id } = await params;
   const supabase = await createClient();
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
+  const user = await getUser();
 
-  const { data: event } = await supabase.from("events").select("*").eq("id", id).single();
+  const [{ data: event }, { data: participants }] = await Promise.all([
+    supabase
+      .from("events")
+      .select("id, title, description, location, start_date, end_date, status")
+      .eq("id", id)
+      .single(),
+    supabase
+      .from("event_participants")
+      .select("id, email, display_name, user_id, role, invited_at, joined_at")
+      .eq("event_id", id)
+      .order("invited_at"),
+  ]);
   if (!event) notFound();
-
-  const { data: participants } = await supabase
-    .from("event_participants")
-    .select("*")
-    .eq("event_id", id)
-    .order("invited_at");
 
   const isMember = participants?.some((p) => p.user_id === user?.id);
   const isOwner = participants?.some((p) => p.user_id === user?.id && p.role === "owner");

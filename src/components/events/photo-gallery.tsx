@@ -1,9 +1,10 @@
 "use client";
 
 import { useEffect, useState, useTransition } from "react";
+import { useRouter } from "next/navigation";
 import { createClient } from "@/lib/supabase/client";
 import { deleteEventPhoto, uploadEventPhoto } from "@/app/actions";
-import { CameraUpload } from "@/components/events/join-and-camera";
+import { CameraUpload } from "@/components/events/camera-upload";
 
 export type EventPhoto = {
   id: string;
@@ -18,40 +19,62 @@ export type EventPhoto = {
 export function PhotoGallery({
   eventId,
   initialPhotos,
+  initialUrls = {},
   profiles,
   currentUserId,
 }: {
   eventId: string;
   initialPhotos: EventPhoto[];
+  initialUrls?: Record<string, string>;
   profiles: Record<string, string>;
   currentUserId: string;
 }) {
+  const router = useRouter();
   const [photos, setPhotos] = useState(initialPhotos);
-  const [urls, setUrls] = useState<Record<string, string>>({});
+  const [urls, setUrls] = useState<Record<string, string>>(initialUrls);
   const [pending, startTransition] = useTransition();
 
   useEffect(() => {
+    setPhotos(initialPhotos);
+    setUrls(initialUrls);
+  }, [initialPhotos, initialUrls]);
+
+  useEffect(() => {
+    const missing = photos.filter((photo) => !urls[photo.id]);
+    if (missing.length === 0) return;
+
     const supabase = createClient();
     let cancelled = false;
 
     async function loadUrls() {
-      const next: Record<string, string> = {};
-      await Promise.all(
-        photos.map(async (photo) => {
-          const { data } = await supabase.storage
-            .from("event-photos")
-            .createSignedUrl(photo.file_path, 3600);
-          if (data?.signedUrl) next[photo.id] = data.signedUrl;
-        }),
+      const { data } = await supabase.storage
+        .from("event-photos")
+        .createSignedUrls(
+          missing.map((photo) => photo.file_path),
+          3600,
+        );
+
+      if (cancelled || !data) return;
+
+      const byPath = new Map(
+        missing.map((photo) => [photo.file_path, photo.id] as const),
       );
-      if (!cancelled) setUrls(next);
+      const next: Record<string, string> = {};
+      for (const entry of data) {
+        if (!entry.path || !entry.signedUrl) continue;
+        const id = byPath.get(entry.path);
+        if (id) next[id] = entry.signedUrl;
+      }
+      if (Object.keys(next).length) {
+        setUrls((prev) => ({ ...prev, ...next }));
+      }
     }
 
     loadUrls();
     return () => {
       cancelled = true;
     };
-  }, [photos]);
+  }, [photos, urls]);
 
   return (
     <div className="grid gap-6 lg:grid-cols-[0.9fr_1.1fr]">
@@ -67,7 +90,7 @@ export function PhotoGallery({
             onUpload={async (formData) => {
               const result = await uploadEventPhoto(eventId, formData);
               if (result?.error) return result;
-              window.location.reload();
+              router.refresh();
               return result;
             }}
           />
@@ -89,6 +112,8 @@ export function PhotoGallery({
                     src={urls[photo.id]}
                     alt={photo.caption || "Evenemangsbild"}
                     className="aspect-[4/3] w-full object-cover"
+                    loading="lazy"
+                    decoding="async"
                   />
                 ) : (
                   <div className="aspect-[4/3] w-full animate-pulse bg-brand-soft" />

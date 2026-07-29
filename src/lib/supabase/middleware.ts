@@ -1,7 +1,37 @@
 import { createServerClient } from "@supabase/ssr";
 import { NextResponse, type NextRequest } from "next/server";
 
+function hasSupabaseAuthCookie(request: NextRequest) {
+  return request.cookies
+    .getAll()
+    .some((cookie) => cookie.name.includes("auth-token"));
+}
+
 export async function updateSession(request: NextRequest) {
+  const path = request.nextUrl.pathname;
+  const isAuthPage =
+    path === "/login" ||
+    path.startsWith("/login/") ||
+    path === "/signup" ||
+    path.startsWith("/signup/") ||
+    path === "/forgot-password" ||
+    path.startsWith("/forgot-password/");
+  const isResetPassword =
+    path === "/reset-password" || path.startsWith("/reset-password/");
+  const isProtected =
+    path.startsWith("/dashboard") || path.startsWith("/events");
+
+  // Logged-out visitors: skip auth network round-trip on public pages.
+  if (!hasSupabaseAuthCookie(request)) {
+    if (isProtected || isResetPassword) {
+      const url = request.nextUrl.clone();
+      url.pathname = isResetPassword ? "/forgot-password" : "/login";
+      if (!isResetPassword) url.searchParams.set("next", path);
+      return NextResponse.redirect(url);
+    }
+    return NextResponse.next({ request });
+  }
+
   let supabaseResponse = NextResponse.next({
     request,
   });
@@ -32,19 +62,6 @@ export async function updateSession(request: NextRequest) {
   const {
     data: { user },
   } = await supabase.auth.getUser();
-
-  const path = request.nextUrl.pathname;
-  const isAuthPage =
-    path === "/login" ||
-    path.startsWith("/login/") ||
-    path === "/signup" ||
-    path.startsWith("/signup/") ||
-    path === "/forgot-password" ||
-    path.startsWith("/forgot-password/");
-  const isResetPassword =
-    path === "/reset-password" || path.startsWith("/reset-password/");
-  const isProtected =
-    path.startsWith("/dashboard") || path.startsWith("/events");
 
   if (!user && (isProtected || isResetPassword)) {
     const url = request.nextUrl.clone();
