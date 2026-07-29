@@ -31,10 +31,7 @@ export default function SignupPage() {
               setError(result.error);
               return;
             }
-            if (result && "needsConfirmation" in result && result.needsConfirmation) {
-              router.push(`/signup/check-email?email=${encodeURIComponent(result.email)}`);
-              return;
-            }
+            // Pending users are redirected to /pending by the app layout.
             router.push("/dashboard");
             router.refresh();
           });
