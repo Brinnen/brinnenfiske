@@ -11,7 +11,7 @@ function siteUrl() {
 
 function mapAuthError(message: string) {
   if (/rate limit|over_email_send_rate_limit|email rate limit/i.test(message)) {
-    return "För många e-postförsök just nu. Supabase begränsar bekräftelsemejl (ca några per timme på gratisplanen). Vänta ~30–60 minuter och försök igen.";
+    return "För många e-postförsök just nu. Vänta en stund och försök igen.";
   }
   if (/already|registered|exists/i.test(message)) {
     return "Det finns redan ett konto med den e-posten. Logga in eller återställ lösenord.";
@@ -38,33 +38,59 @@ export async function signUp(formData: FormData) {
     return { error: "Lösenordet måste vara minst 6 tecken." };
   }
 
-  const { data, error } = await supabase.auth.signUp({
-    email,
-    password,
-    options: {
-      data: { display_name: displayName || email.split("@")[0] },
-      // Used by default ConfirmationURL (PKCE). Custom templates use /auth/confirm + token_hash.
-      emailRedirectTo: `${siteUrl()}/auth/callback?next=/dashboard`,
+  const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL;
+  const anonKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
+  if (!supabaseUrl || !anonKey) {
+    return { error: "Saknar Supabase-konfiguration." };
+  }
+
+  // Use edge function + service role so signup does not send a confirmation email
+  // (Supabase free-tier mail rate limits were blocking the signup flow).
+  const response = await fetch(`${supabaseUrl}/functions/v1/signup`, {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/json",
+      Authorization: `Bearer ${anonKey}`,
+      apikey: anonKey,
     },
+    body: JSON.stringify({
+      email,
+      password,
+      display_name: displayName || email.split("@")[0],
+    }),
   });
 
-  if (error) {
-    return { error: mapAuthError(error.message) };
+  const payload = (await response.json().catch(() => ({}))) as {
+    error?: string;
+    ok?: boolean;
+  };
+
+  if (!response.ok || payload.error) {
+    return { error: mapAuthError(payload.error || "Kunde inte skapa konto.") };
   }
 
-  // If email confirmation is enabled, there is often no session yet.
-  if (!data.session) {
-    return { needsConfirmation: true as const, email };
+  const { error: signInError } = await supabase.auth.signInWithPassword({
+    email,
+    password,
+  });
+
+  if (signInError) {
+    return { error: mapAuthError(signInError.message) };
   }
 
-  if (data.user) {
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
+
+  if (user?.email) {
     await supabase
       .from("event_participants")
-      .update({ user_id: data.user.id, joined_at: new Date().toISOString() })
-      .ilike("email", email)
+      .update({ user_id: user.id, joined_at: new Date().toISOString() })
+      .ilike("email", user.email)
       .is("user_id", null);
   }
 
+  // Approved users land on dashboard; pending users are redirected by app layout.
   return { ok: true as const };
 }
 
