@@ -1,8 +1,10 @@
 "use client";
 
 import { useState, useTransition } from "react";
-import { addQuizQuestion, saveQuizAnswer } from "@/app/actions";
+import { addQuizQuestion, deleteQuizQuestion, saveQuizAnswer } from "@/app/actions";
 import type { EventParticipant, QuizAnswer, QuizQuestion } from "@/types/database";
+import { NumberSlider } from "@/components/events/number-slider";
+import { sliderConfigForQuestion } from "@/lib/quiz-sliders";
 
 export function QuizPanel({
   eventId,
@@ -11,6 +13,7 @@ export function QuizPanel({
   participants,
   currentUserId,
   profiles,
+  isAdmin = false,
 }: {
   eventId: string;
   questions: QuizQuestion[];
@@ -18,6 +21,7 @@ export function QuizPanel({
   participants: EventParticipant[];
   currentUserId: string;
   profiles: Record<string, string>;
+  isAdmin?: boolean;
 }) {
   const [error, setError] = useState<string | null>(null);
   const [pending, startTransition] = useTransition();
@@ -35,12 +39,32 @@ export function QuizPanel({
             (a) => a.question_id === q.id && a.user_id === currentUserId,
           );
           const allAnswers = answers.filter((a) => a.question_id === q.id);
+          const slider = q.question_type === "number" ? sliderConfigForQuestion(q.question_text) : null;
 
           return (
-            <article key={q.id} className="surface rounded-3xl p-6">
-              <h3 className="font-display text-xl text-brand-deep">{q.question_text}</h3>
+            <article key={q.id} className="surface rounded-3xl p-4 sm:p-6">
+              <div className="flex items-start justify-between gap-3">
+                <h3 className="font-display text-xl text-brand-deep">{q.question_text}</h3>
+                {isAdmin && (
+                  <button
+                    type="button"
+                    className="btn btn-ghost shrink-0 px-2 py-1 text-xs text-danger"
+                    disabled={pending}
+                    onClick={() => {
+                      if (!confirm(`Ta bort frågan “${q.question_text}”?`)) return;
+                      setError(null);
+                      startTransition(async () => {
+                        const result = await deleteQuizQuestion(q.id, eventId);
+                        if (result?.error) setError(result.error);
+                      });
+                    }}
+                  >
+                    Ta bort
+                  </button>
+                )}
+              </div>
               <form
-                className="mt-4 flex flex-col gap-3 sm:flex-row"
+                className="mt-4 flex flex-col gap-3 sm:flex-row sm:items-end"
                 action={(formData) => {
                   startTransition(async () => {
                     const result = await saveQuizAnswer(q.id, eventId, formData);
@@ -48,7 +72,16 @@ export function QuizPanel({
                   });
                 }}
               >
-                {q.question_type === "number" ? (
+                {q.question_type === "number" && slider ? (
+                  <NumberSlider
+                    min={slider.min}
+                    max={slider.max}
+                    step={slider.step}
+                    unit={slider.unit}
+                    decimals={slider.decimals}
+                    defaultValue={myAnswer?.answer_number}
+                  />
+                ) : q.question_type === "number" ? (
                   <input
                     className="input"
                     type="number"
@@ -83,7 +116,7 @@ export function QuizPanel({
                     required
                   />
                 )}
-                <button className="btn btn-primary shrink-0" type="submit" disabled={pending}>
+                <button className="btn btn-primary w-full shrink-0 sm:w-auto" type="submit" disabled={pending}>
                   Spara tips
                 </button>
               </form>
@@ -94,7 +127,7 @@ export function QuizPanel({
                     <li key={a.id} className="flex justify-between gap-3 text-sm">
                       <span className="text-muted">{profiles[a.user_id] || "Okänd"}</span>
                       <span className="font-medium">
-                        {a.answer_number != null ? a.answer_number : a.answer_text}
+                        {formatAnswerDisplay(a, q.question_text, slider?.unit)}
                       </span>
                     </li>
                   ))}
@@ -106,7 +139,7 @@ export function QuizPanel({
         {error && <p className="text-sm text-danger">{error}</p>}
       </section>
 
-      <section className="surface h-fit rounded-3xl p-6">
+      <section className="surface h-fit rounded-3xl p-4 sm:p-6">
         <h2 className="font-display text-2xl text-brand-deep">Ny fråga</h2>
         <form
           className="mt-4 space-y-3"
@@ -125,7 +158,7 @@ export function QuizPanel({
           />
           <select className="input" name="question_type" defaultValue="participant">
             <option value="participant">Välj deltagare</option>
-            <option value="number">Siffervärde</option>
+            <option value="number">Siffervärde / slider</option>
             <option value="text">Fritext</option>
           </select>
           <button className="btn btn-secondary w-full" type="submit" disabled={pending}>
@@ -135,4 +168,19 @@ export function QuizPanel({
       </section>
     </div>
   );
+}
+
+function formatAnswerDisplay(
+  answer: QuizAnswer,
+  questionText: string,
+  unit?: string,
+) {
+  if (answer.answer_number != null) {
+    const slider = sliderConfigForQuestion(questionText);
+    const step = slider?.step ?? 1;
+    const formatted =
+      step < 1 ? answer.answer_number.toFixed(1).replace(".", ",") : String(answer.answer_number);
+    return unit ? `${formatted} ${unit}` : formatted;
+  }
+  return answer.answer_text;
 }

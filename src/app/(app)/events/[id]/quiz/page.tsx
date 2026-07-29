@@ -13,15 +13,17 @@ export default async function QuizPage({
   const supabase = await createClient();
   const user = await getUser();
 
-  const [{ data: event }, { data: questions }, { data: participants }] = await Promise.all([
-    supabase.from("events").select("title").eq("id", id).single(),
-    supabase
-      .from("quiz_questions")
-      .select("*")
-      .eq("event_id", id)
-      .order("sort_order"),
-    supabase.from("event_participants").select("*").eq("event_id", id),
-  ]);
+  const [{ data: event }, { data: questions }, { data: participants }, { data: profile }] =
+    await Promise.all([
+      supabase.from("events").select("title").eq("id", id).single(),
+      supabase
+        .from("quiz_questions")
+        .select("*")
+        .eq("event_id", id)
+        .order("sort_order"),
+      supabase.from("event_participants").select("*").eq("event_id", id),
+      supabase.from("profiles").select("role").eq("id", user!.id).single(),
+    ]);
 
   if (!event) notFound();
 
@@ -40,6 +42,7 @@ export default async function QuizPage({
         participants={participants || []}
         currentUserId={user!.id}
         profiles={participantNameMap(participants)}
+        isAdmin={profile?.role === "admin"}
       />
     </EventSubnav>
   );

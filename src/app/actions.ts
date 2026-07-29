@@ -113,7 +113,7 @@ export async function createEvent(formData: FormData) {
   const seedQuestions = [
     { question_text: "Vem får störst fisk?", question_type: "participant", sort_order: 1 },
     { question_text: "Vem får första fisken?", question_type: "participant", sort_order: 2 },
-    { question_text: "Hur stor blir största fisken (cm)?", question_type: "number", sort_order: 3 },
+    { question_text: "Hur stor blir största fisken (kg)?", question_type: "number", sort_order: 3 },
     { question_text: "Vem får högst poäng på Yatzy?", question_type: "participant", sort_order: 4 },
     { question_text: "Vad blir högsta poäng på Yatzy?", question_type: "number", sort_order: 5 },
   ];
@@ -386,6 +386,33 @@ export async function addQuizQuestion(eventId: string, formData: FormData) {
 
   if (error) return { error: error.message };
   revalidatePath(`/events/${eventId}/quiz`);
+  return { ok: true };
+}
+
+export async function deleteQuizQuestion(questionId: string, eventId: string) {
+  const supabase = await createClient();
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
+  if (!user) return { error: "Ej inloggad." };
+
+  const { data: profile } = await supabase
+    .from("profiles")
+    .select("role, status")
+    .eq("id", user.id)
+    .single();
+
+  if (profile?.role !== "admin" || profile?.status !== "approved") {
+    return { error: "Endast admin kan ta bort frågor." };
+  }
+
+  // Answers cascade if FK exists; otherwise delete answers first.
+  await supabase.from("quiz_answers").delete().eq("question_id", questionId);
+  const { error } = await supabase.from("quiz_questions").delete().eq("id", questionId);
+  if (error) return { error: error.message };
+
+  revalidatePath(`/events/${eventId}/quiz`);
+  revalidatePath("/stats");
   return { ok: true };
 }
 
