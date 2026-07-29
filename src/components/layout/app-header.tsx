@@ -4,6 +4,25 @@ import Link from "next/link";
 import { useEffect, useId, useState } from "react";
 import { signOut } from "@/app/actions";
 
+function LogoutIcon({ className }: { className?: string }) {
+  return (
+    <svg
+      className={className}
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="1.8"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden
+    >
+      <path d="M10 4H6a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h4" />
+      <path d="M15 16l4-4-4-4" />
+      <path d="M19 12H10" />
+    </svg>
+  );
+}
+
 export function AppHeader({
   displayName,
   isAdmin,
@@ -52,12 +71,21 @@ export function AppHeader({
               {link.label}
             </Link>
           ))}
-          <span className="mx-2 hidden max-w-[10rem] truncate text-muted lg:inline">
+          <Link
+            href="/profile"
+            className="mx-1 max-w-[10rem] truncate rounded-xl px-2 py-2 font-medium text-muted hover:bg-brand-soft hover:text-brand-deep"
+            title="Min profil"
+          >
             {displayName}
-          </span>
+          </Link>
           <form action={signOut}>
-            <button type="submit" className="btn btn-ghost px-3 py-2 text-sm">
-              Logga ut
+            <button
+              type="submit"
+              className="btn btn-ghost px-2.5 py-2 text-muted"
+              aria-label="Logga ut"
+              title="Logga ut"
+            >
+              <LogoutIcon className="h-5 w-5" />
             </button>
           </form>
         </nav>
@@ -103,7 +131,14 @@ export function AppHeader({
             id={panelId}
             className="absolute inset-x-0 top-full z-50 border-b border-border bg-white px-4 py-4 shadow-[0_18px_40px_rgba(15,61,44,0.12)]"
           >
-            <p className="mb-3 truncate text-sm text-muted">{displayName}</p>
+            <Link
+              href="/profile"
+              className="mb-3 block truncate rounded-2xl px-4 py-3 text-sm font-semibold text-brand-deep hover:bg-brand-soft"
+              onClick={() => setOpen(false)}
+            >
+              {displayName}
+              <span className="mt-0.5 block text-xs font-normal text-muted">Min profil</span>
+            </Link>
             <ul className="space-y-1">
               {links.map((link) => (
                 <li key={link.href}>
@@ -120,8 +155,10 @@ export function AppHeader({
             <form action={signOut} className="mt-3 border-t border-border pt-3">
               <button
                 type="submit"
-                className="w-full rounded-2xl px-4 py-3 text-left text-base font-semibold text-muted hover:bg-background"
+                className="flex w-full items-center gap-3 rounded-2xl px-4 py-3 text-left text-base font-semibold text-muted hover:bg-background"
+                aria-label="Logga ut"
               >
+                <LogoutIcon className="h-5 w-5 shrink-0" />
                 Logga ut
               </button>
             </form>

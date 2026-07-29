@@ -343,6 +343,8 @@ export async function uploadEventPhoto(eventId: string, formData: FormData) {
 
   if (error) return { error: error.message };
   revalidatePath(`/events/${eventId}/photos`);
+  revalidatePath("/album");
+  revalidatePath("/profile");
   return { ok: true };
 }
 
@@ -357,6 +359,8 @@ export async function deleteEventPhoto(photoId: string, eventId: string, filePat
   const { error } = await supabase.from("event_photos").delete().eq("id", photoId);
   if (error) return { error: error.message };
   revalidatePath(`/events/${eventId}/photos`);
+  revalidatePath("/album");
+  revalidatePath("/profile");
   return { ok: true };
 }
 

@@ -14,7 +14,15 @@ export type AlbumPhoto = {
   location: string | null;
 };
 
-export function GlobalAlbum({ photos }: { photos: AlbumPhoto[] }) {
+export function GlobalAlbum({
+  photos,
+  emptyMessage = "Inga bilder uppladdade ännu. När någon fotar under en resa dyker de upp här.",
+  hideUploader = false,
+}: {
+  photos: AlbumPhoto[];
+  emptyMessage?: string;
+  hideUploader?: boolean;
+}) {
   const [year, setYear] = useState<string>("all");
   const [active, setActive] = useState<AlbumPhoto | null>(null);
 
@@ -27,9 +35,7 @@ export function GlobalAlbum({ photos }: { photos: AlbumPhoto[] }) {
 
   if (photos.length === 0) {
     return (
-      <div className="surface rounded-3xl p-10 text-center text-muted">
-        Inga bilder uppladdade ännu. När någon fotar under en resa dyker de upp här.
-      </div>
+      <div className="surface rounded-3xl p-10 text-center text-muted">{emptyMessage}</div>
     );
   }
 
@@ -81,8 +87,9 @@ export function GlobalAlbum({ photos }: { photos: AlbumPhoto[] }) {
               <div className="space-y-1 p-4">
                 <p className="font-medium text-brand-deep">{photo.eventTitle}</p>
                 <p className="text-xs text-muted">
-                  {photo.uploader}
-                  {photo.caption ? ` · ${photo.caption}` : ""}
+                  {hideUploader
+                    ? photo.caption || new Date(photo.created_at).toLocaleDateString("sv-SE")
+                    : `${photo.uploader}${photo.caption ? ` · ${photo.caption}` : ""}`}
                 </p>
               </div>
             </button>
@@ -115,7 +122,8 @@ export function GlobalAlbum({ photos }: { photos: AlbumPhoto[] }) {
               <p className="font-display text-2xl text-brand-deep">{active.eventTitle}</p>
               {active.caption && <p>{active.caption}</p>}
               <p className="text-sm text-muted">
-                {active.uploader} · {new Date(active.created_at).toLocaleString("sv-SE")}
+                {hideUploader ? "" : `${active.uploader} · `}
+                {new Date(active.created_at).toLocaleString("sv-SE")}
                 {active.location ? ` · ${active.location}` : ""}
               </p>
               <div className="flex flex-wrap gap-3 pt-2">
