@@ -207,7 +207,7 @@ export function ShoppingList({
 
   return (
     <div className="grid gap-6 lg:grid-cols-[1.3fr_0.7fr]">
-      <section className="surface rounded-3xl p-6">
+      <section className="surface rounded-3xl p-4 sm:p-6">
         <div className="flex items-center justify-between gap-3">
           <h2 className="font-display text-2xl text-brand-deep">Listor</h2>
           <span className="rounded-full bg-brand-soft px-3 py-1 text-xs font-semibold text-brand-deep">
@@ -219,7 +219,7 @@ export function ShoppingList({
         </p>
 
         <form
-          className="mt-5 grid gap-3 sm:grid-cols-[1fr_auto_auto_auto]"
+          className="mt-5 grid gap-3 md:grid-cols-[1fr_auto_auto_auto]"
           action={(formData) => {
             setError(null);
             startTransition(async () => {
@@ -231,12 +231,12 @@ export function ShoppingList({
           id="add-item-form"
         >
           <input className="input" name="name" placeholder="T.ex. kaffe" required />
-          <input className="input sm:max-w-28" name="quantity" placeholder="Antal" />
-          <select className="input sm:max-w-36" name="category" defaultValue="buy">
+          <input className="input md:max-w-28" name="quantity" placeholder="Antal" />
+          <select className="input md:max-w-36" name="category" defaultValue="buy">
             <option value="buy">Handla</option>
             <option value="pack">Ta med</option>
           </select>
-          <button className="btn btn-primary shrink-0" type="submit" disabled={pending}>
+          <button className="btn btn-primary w-full shrink-0 md:w-auto" type="submit" disabled={pending}>
             Lägg till
           </button>
         </form>
@@ -253,7 +253,7 @@ export function ShoppingList({
         </div>
       </section>
 
-      <section className="surface rounded-3xl p-6">
+      <section className="surface rounded-3xl p-4 sm:p-6">
         <h2 className="font-display text-2xl text-brand-deep">Kvitton</h2>
         <p className="mt-2 text-sm text-muted">Fota kvittot med mobilen eller välj från biblioteket.</p>
         <div className="mt-5">

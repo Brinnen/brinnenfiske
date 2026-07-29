@@ -78,7 +78,7 @@ export function PhotoGallery({
 
   return (
     <div className="grid gap-6 lg:grid-cols-[0.9fr_1.1fr]">
-      <section className="surface h-fit rounded-3xl p-6">
+      <section className="surface h-fit rounded-3xl p-4 sm:p-6">
         <h2 className="font-display text-2xl text-brand-deep">Lägg till bild</h2>
         <p className="mt-2 text-sm text-muted">
           Ta foto direkt med mobilen eller välj från kamerarullen.

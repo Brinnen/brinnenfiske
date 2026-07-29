@@ -6,15 +6,7 @@ import { createClient, getUser } from "@/lib/supabase/server";
 import { InviteForm } from "@/components/events/invite-form";
 import { StatusControls } from "@/components/events/status-controls";
 import { JoinEventButton } from "@/components/events/join-event-button";
-
-const tabs = [
-  { href: "", label: "Översikt" },
-  { href: "/shopping", label: "Inköpslista" },
-  { href: "/photos", label: "Bilder" },
-  { href: "/quiz", label: "Quiz" },
-  { href: "/chat", label: "Chatt" },
-  { href: "/diary", label: "Dagbok" },
-];
+import { EventTabs } from "@/components/events/event-tabs";
 
 export default async function EventPage({
   params,
@@ -43,15 +35,17 @@ export default async function EventPage({
   const isOwner = participants?.some((p) => p.user_id === user?.id && p.role === "owner");
 
   return (
-    <div>
+    <div className="min-w-0">
       <Link href="/dashboard" className="text-sm font-medium text-muted hover:text-brand">
         ← Alla evenemang
       </Link>
 
       <div className="mt-4 flex flex-wrap items-start justify-between gap-4">
-        <div>
-          <h1 className="font-display text-4xl text-brand-deep">{event.title}</h1>
-          <p className="mt-2 text-muted">
+        <div className="min-w-0">
+          <h1 className="break-words font-display text-3xl text-brand-deep sm:text-4xl">
+            {event.title}
+          </h1>
+          <p className="mt-2 text-sm text-muted sm:text-base">
             {format(parseISO(event.start_date), "d MMMM yyyy", { locale: sv })}
             {event.end_date
               ? ` – ${format(parseISO(event.end_date), "d MMMM yyyy", { locale: sv })}`
@@ -59,7 +53,7 @@ export default async function EventPage({
             {event.location ? ` · ${event.location}` : ""}
           </p>
         </div>
-        <div className="flex flex-wrap items-center gap-3">
+        <div className="flex w-full flex-wrap items-center gap-3 sm:w-auto">
           {!isMember && <JoinEventButton eventId={id} />}
           {isOwner && <StatusControls eventId={id} status={event.status} />}
         </div>
@@ -71,23 +65,10 @@ export default async function EventPage({
         </p>
       )}
 
-      {isMember && (
-        <nav className="mt-8 flex gap-1 overflow-x-auto border-b border-border pb-px">
-          {tabs.map((tab) => (
-            <Link
-              key={tab.href}
-              href={`/events/${id}${tab.href}`}
-              className="nav-link whitespace-nowrap px-4 py-3"
-              data-active={tab.href === "" ? "true" : "false"}
-            >
-              {tab.label}
-            </Link>
-          ))}
-        </nav>
-      )}
+      {isMember && <EventTabs eventId={id} active="" />}
 
       <div className="mt-8 grid gap-6 lg:grid-cols-[1.2fr_0.8fr]">
-        <section className="surface rounded-3xl p-6">
+        <section className="surface rounded-3xl p-4 sm:p-6">
           <h2 className="font-display text-2xl text-brand-deep">Om evenemanget</h2>
           <p className="mt-3 whitespace-pre-wrap leading-relaxed text-foreground/90">
             {event.description || "Ingen beskrivning ännu."}
@@ -99,16 +80,16 @@ export default async function EventPage({
           )}
         </section>
 
-        <section className="surface rounded-3xl p-6">
+        <section className="surface rounded-3xl p-4 sm:p-6">
           <h2 className="font-display text-2xl text-brand-deep">Deltagare</h2>
           <ul className="mt-4 space-y-3">
             {(participants || []).map((p) => (
               <li key={p.id} className="flex items-center justify-between gap-3 text-sm">
-                <div>
-                  <p className="font-medium">{p.display_name || p.email}</p>
-                  <p className="text-muted">{p.email}</p>
+                <div className="min-w-0">
+                  <p className="truncate font-medium">{p.display_name || p.email}</p>
+                  <p className="truncate text-muted">{p.email}</p>
                 </div>
-                <span className="rounded-full bg-background px-2.5 py-1 text-xs text-muted">
+                <span className="shrink-0 rounded-full bg-background px-2.5 py-1 text-xs text-muted">
                   {p.user_id ? "Med" : "Inbjuden"}
                   {p.role === "owner" ? " · ägare" : ""}
                 </span>

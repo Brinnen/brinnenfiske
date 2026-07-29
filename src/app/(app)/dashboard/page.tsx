@@ -35,19 +35,19 @@ export default async function DashboardPage() {
     <div>
       <div className="flex flex-wrap items-end justify-between gap-4">
         <div>
-          <h1 className="font-display text-4xl text-brand-deep">Evenemang</h1>
+          <h1 className="font-display text-3xl text-brand-deep sm:text-4xl">Evenemang</h1>
           <p className="mt-2 text-muted">
             Alla fiskeresor syns här — gå med i de du vill vara med på.
           </p>
         </div>
-        <div className="mt-4 flex flex-wrap gap-3">
-          <Link href="/events/new" className="btn btn-primary">
+        <div className="mt-4 flex w-full flex-col gap-3 sm:mt-0 sm:w-auto sm:flex-row sm:flex-wrap">
+          <Link href="/events/new" className="btn btn-primary w-full sm:w-auto">
             Nytt evenemang
           </Link>
-          <Link href="/album" className="btn btn-secondary">
+          <Link href="/album" className="btn btn-secondary w-full sm:w-auto">
             Fotoalbum
           </Link>
-          <Link href="/stats" className="btn btn-secondary">
+          <Link href="/stats" className="btn btn-secondary w-full sm:w-auto">
             Statistik
           </Link>
         </div>
