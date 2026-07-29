@@ -162,6 +162,55 @@ export async function inviteParticipant(eventId: string, formData: FormData) {
   return { ok: true };
 }
 
+export async function inviteSiteMember(eventId: string, memberId: string) {
+  const supabase = await createClient();
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
+  if (!user) return { error: "Ej inloggad." };
+
+  const { data: member } = await supabase
+    .from("profiles")
+    .select("id, email, display_name, status")
+    .eq("id", memberId)
+    .eq("status", "approved")
+    .maybeSingle();
+
+  if (!member) return { error: "Medlemmen hittades inte." };
+
+  const { data: alreadyByUser } = await supabase
+    .from("event_participants")
+    .select("id")
+    .eq("event_id", eventId)
+    .eq("user_id", member.id)
+    .maybeSingle();
+
+  const { data: alreadyByEmail } = await supabase
+    .from("event_participants")
+    .select("id")
+    .eq("event_id", eventId)
+    .ilike("email", member.email)
+    .maybeSingle();
+
+  if (alreadyByUser || alreadyByEmail) {
+    return { error: "Personen är redan med i evenemanget." };
+  }
+
+  const { error } = await supabase.from("event_participants").insert({
+    event_id: eventId,
+    email: member.email.toLowerCase(),
+    display_name: member.display_name,
+    user_id: member.id,
+    role: "participant",
+    joined_at: new Date().toISOString(),
+  });
+
+  if (error) return { error: error.message };
+  revalidatePath(`/events/${eventId}`);
+  revalidatePath("/dashboard");
+  return { ok: true };
+}
+
 export async function joinEvent(eventId: string) {
   const supabase = await createClient();
   const {

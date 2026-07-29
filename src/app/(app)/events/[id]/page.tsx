@@ -17,7 +17,7 @@ export default async function EventPage({
   const supabase = await createClient();
   const user = await getUser();
 
-  const [{ data: event }, { data: participants }] = await Promise.all([
+  const [{ data: event }, { data: participants }, { data: members }] = await Promise.all([
     supabase
       .from("events")
       .select("id, title, description, location, start_date, end_date, status")
@@ -28,11 +28,26 @@ export default async function EventPage({
       .select("id, email, display_name, user_id, role, invited_at, joined_at")
       .eq("event_id", id)
       .order("invited_at"),
+    supabase
+      .from("profiles")
+      .select("id, email, display_name")
+      .eq("status", "approved")
+      .order("display_name"),
   ]);
   if (!event) notFound();
 
   const isMember = participants?.some((p) => p.user_id === user?.id);
   const isOwner = participants?.some((p) => p.user_id === user?.id && p.role === "owner");
+
+  const participantUserIds = new Set(
+    (participants || []).map((p) => p.user_id).filter(Boolean),
+  );
+  const participantEmails = new Set(
+    (participants || []).map((p) => p.email.toLowerCase()),
+  );
+  const inviteableMembers = (members || []).filter(
+    (m) => !participantUserIds.has(m.id) && !participantEmails.has(m.email.toLowerCase()),
+  );
 
   return (
     <div className="min-w-0">
@@ -98,7 +113,7 @@ export default async function EventPage({
           </ul>
           {isOwner && (
             <div className="mt-6 border-t border-border pt-5">
-              <InviteForm eventId={id} />
+              <InviteForm eventId={id} members={inviteableMembers} />
             </div>
           )}
         </section>
