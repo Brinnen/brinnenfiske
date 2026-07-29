@@ -9,6 +9,22 @@ function siteUrl() {
   );
 }
 
+function mapAuthError(message: string) {
+  if (/rate limit|over_email_send_rate_limit|email rate limit/i.test(message)) {
+    return "För många e-postförsök just nu. Supabase begränsar bekräftelsemejl (ca några per timme på gratisplanen). Vänta ~30–60 minuter och försök igen.";
+  }
+  if (/already|registered|exists/i.test(message)) {
+    return "Det finns redan ett konto med den e-posten. Logga in eller återställ lösenord.";
+  }
+  if (/confirm|verify|not confirmed/i.test(message)) {
+    return "E-postadressen är inte bekräftad ännu. Kolla din inkorg (och skräppost).";
+  }
+  if (/invalid login|invalid credentials|wrong password/i.test(message)) {
+    return "Fel e-post eller lösenord.";
+  }
+  return message;
+}
+
 export async function signUp(formData: FormData) {
   const supabase = await createClient();
   const email = String(formData.get("email") || "").trim().toLowerCase();
@@ -33,12 +49,7 @@ export async function signUp(formData: FormData) {
   });
 
   if (error) {
-    if (/already|registered|exists/i.test(error.message)) {
-      return {
-        error: "Det finns redan ett konto med den e-posten. Logga in eller återställ lösenord.",
-      };
-    }
-    return { error: error.message };
+    return { error: mapAuthError(error.message) };
   }
 
   // If email confirmation is enabled, there is often no session yet.
@@ -71,10 +82,7 @@ export async function resendConfirmation(formData: FormData) {
   });
 
   if (error) {
-    if (/rate|limit|security/i.test(error.message)) {
-      return { error: "Vänta en stund innan du skickar igen." };
-    }
-    return { error: error.message };
+    return { error: mapAuthError(error.message) };
   }
   return { ok: true as const };
 }
@@ -89,10 +97,7 @@ export async function requestPasswordReset(formData: FormData) {
   });
 
   if (error) {
-    if (/rate|limit|security/i.test(error.message)) {
-      return { error: "Vänta en stund innan du skickar igen." };
-    }
-    return { error: error.message };
+    return { error: mapAuthError(error.message) };
   }
   // Always show success to avoid email enumeration.
   return { ok: true as const };
