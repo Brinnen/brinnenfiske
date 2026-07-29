@@ -40,9 +40,17 @@ export default async function DashboardPage() {
             Alla fiskeresor syns här — gå med i de du vill vara med på.
           </p>
         </div>
-        <Link href="/events/new" className="btn btn-primary">
-          Nytt evenemang
-        </Link>
+        <div className="mt-4 flex flex-wrap gap-3">
+          <Link href="/events/new" className="btn btn-primary">
+            Nytt evenemang
+          </Link>
+          <Link href="/album" className="btn btn-secondary">
+            Fotoalbum
+          </Link>
+          <Link href="/stats" className="btn btn-secondary">
+            Statistik
+          </Link>
+        </div>
       </div>
 
       <section className="mt-10">

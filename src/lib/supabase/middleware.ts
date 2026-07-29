@@ -22,6 +22,8 @@ export async function updateSession(request: NextRequest) {
     path.startsWith("/dashboard") ||
     path.startsWith("/events") ||
     path.startsWith("/admin") ||
+    path.startsWith("/album") ||
+    path.startsWith("/stats") ||
     path.startsWith("/pending") ||
     path.startsWith("/blocked");
 

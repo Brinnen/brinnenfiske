@@ -114,6 +114,8 @@ export async function createEvent(formData: FormData) {
     { question_text: "Vem får störst fisk?", question_type: "participant", sort_order: 1 },
     { question_text: "Vem får första fisken?", question_type: "participant", sort_order: 2 },
     { question_text: "Hur stor blir största fisken (cm)?", question_type: "number", sort_order: 3 },
+    { question_text: "Vem får högst poäng på Yatzy?", question_type: "participant", sort_order: 4 },
+    { question_text: "Vad blir högsta poäng på Yatzy?", question_type: "number", sort_order: 5 },
   ];
   await supabase.from("quiz_questions").insert(
     seedQuestions.map((q) => ({ ...q, event_id: event.id, created_by: user.id })),
