@@ -79,11 +79,17 @@ export function CameraUpload({
             const formData = new FormData(e.currentTarget);
             formData.set("file", file);
             startTransition(async () => {
-              const result = await onUpload(formData);
-              if (result && "error" in result && result.error) {
-                setError(result.error);
-              } else {
-                pickFile(null);
+              try {
+                const result = await onUpload(formData);
+                if (result && "error" in result && result.error) {
+                  setError(result.error);
+                } else {
+                  pickFile(null);
+                }
+              } catch {
+                setError(
+                  "Kunde inte ladda upp bilden. Prova en mindre fil (max 20 MB).",
+                );
               }
             });
           }}
