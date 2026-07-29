@@ -30,11 +30,14 @@ export type EventParticipant = {
   joined_at: string | null;
 };
 
+export type ShoppingCategory = "buy" | "pack";
+
 export type ShoppingItem = {
   id: string;
   event_id: string;
   name: string;
   quantity: string | null;
+  category: ShoppingCategory;
   checked: boolean;
   checked_by: string | null;
   created_by: string;

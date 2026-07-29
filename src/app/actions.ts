@@ -246,12 +246,15 @@ export async function addShoppingItem(eventId: string, formData: FormData) {
 
   const name = String(formData.get("name") || "").trim();
   const quantity = String(formData.get("quantity") || "").trim();
+  const categoryRaw = String(formData.get("category") || "buy");
+  const category = categoryRaw === "pack" ? "pack" : "buy";
   if (!name) return { error: "Namn krävs." };
 
   const { error } = await supabase.from("shopping_items").insert({
     event_id: eventId,
     name,
     quantity: quantity || null,
+    category,
     created_by: user.id,
   });
 
