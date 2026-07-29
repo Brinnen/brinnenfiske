@@ -37,22 +37,6 @@ export async function setUserStatus(userId: string, status: "pending" | "approve
 
   if (error) return { error: error.message };
 
-  if (status === "approved") {
-    const { data: target } = await supabase
-      .from("profiles")
-      .select("email")
-      .eq("id", userId)
-      .single();
-
-    if (target?.email) {
-      await supabase
-        .from("event_participants")
-        .update({ user_id: userId, joined_at: new Date().toISOString() })
-        .ilike("email", target.email)
-        .is("user_id", null);
-    }
-  }
-
   revalidatePath("/admin/users");
   return { ok: true as const };
 }
