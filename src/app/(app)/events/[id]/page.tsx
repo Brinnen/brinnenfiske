@@ -17,27 +17,31 @@ export default async function EventPage({
   const supabase = await createClient();
   const user = await getUser();
 
-  const [{ data: event }, { data: participants }, { data: members }] = await Promise.all([
-    supabase
-      .from("events")
-      .select("id, title, description, location, start_date, end_date, status")
-      .eq("id", id)
-      .single(),
-    supabase
-      .from("event_participants")
-      .select("id, email, display_name, user_id, role, invited_at, joined_at")
-      .eq("event_id", id)
-      .order("invited_at"),
-    supabase
-      .from("profiles")
-      .select("id, email, display_name")
-      .eq("status", "approved")
-      .order("display_name"),
-  ]);
+  const [{ data: event }, { data: participants }, { data: members }, { data: profile }] =
+    await Promise.all([
+      supabase
+        .from("events")
+        .select("id, title, description, location, start_date, end_date, status")
+        .eq("id", id)
+        .single(),
+      supabase
+        .from("event_participants")
+        .select("id, email, display_name, user_id, role, invited_at, joined_at")
+        .eq("event_id", id)
+        .order("invited_at"),
+      supabase
+        .from("profiles")
+        .select("id, email, display_name")
+        .eq("status", "approved")
+        .order("display_name"),
+      supabase.from("profiles").select("role").eq("id", user!.id).single(),
+    ]);
   if (!event) notFound();
 
   const isMember = participants?.some((p) => p.user_id === user?.id);
   const isOwner = participants?.some((p) => p.user_id === user?.id && p.role === "owner");
+  const isAdmin = profile?.role === "admin";
+  const canInvite = isOwner || isAdmin;
 
   const participantUserIds = new Set(
     (participants || []).map((p) => p.user_id).filter(Boolean),
@@ -111,7 +115,7 @@ export default async function EventPage({
               </li>
             ))}
           </ul>
-          {isOwner && (
+          {canInvite && (
             <div className="mt-6 border-t border-border pt-5">
               <InviteForm eventId={id} members={inviteableMembers} />
             </div>
