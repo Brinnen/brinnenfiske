@@ -1,6 +1,7 @@
 "use client";
 
 import { useRef, useState, useTransition } from "react";
+import { compressImage, formatBytes } from "@/lib/compress-image";
 
 export function CameraUpload({
   onUpload,
@@ -17,10 +18,12 @@ export function CameraUpload({
   const [file, setFile] = useState<File | null>(null);
   const [preview, setPreview] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [status, setStatus] = useState<string | null>(null);
   const [pending, startTransition] = useTransition();
 
   function pickFile(next: File | null) {
     setError(null);
+    setStatus(null);
     setFile(next);
     if (preview) URL.revokeObjectURL(preview);
     setPreview(next ? URL.createObjectURL(next) : null);
@@ -76,17 +79,33 @@ export function CameraUpload({
           onSubmit={(e) => {
             e.preventDefault();
             if (!file) return;
-            const formData = new FormData(e.currentTarget);
-            formData.set("file", file);
+            const form = e.currentTarget;
+            const formData = new FormData(form);
             startTransition(async () => {
               try {
+                setError(null);
+                setStatus("Optimerar bild…");
+                const originalSize = file.size;
+                const optimized = await compressImage(file);
+                formData.set("file", optimized);
+
+                if (optimized.size < originalSize) {
+                  setStatus(
+                    `Komprimerad ${formatBytes(originalSize)} → ${formatBytes(optimized.size)}. Laddar upp…`,
+                  );
+                } else {
+                  setStatus("Laddar upp…");
+                }
+
                 const result = await onUpload(formData);
                 if (result && "error" in result && result.error) {
                   setError(result.error);
+                  setStatus(null);
                 } else {
                   pickFile(null);
                 }
               } catch {
+                setStatus(null);
                 setError(
                   "Kunde inte ladda upp bilden. Prova en mindre fil (max 20 MB).",
                 );
@@ -99,16 +118,18 @@ export function CameraUpload({
             name={captionName}
             placeholder="Bildtext (valfritt)"
           />
-          <p className="text-xs text-muted truncate">{file.name}</p>
+          <p className="text-xs text-muted truncate">
+            {file.name} · {formatBytes(file.size)}
+          </p>
           <button className="btn btn-primary w-full" type="submit" disabled={pending}>
-            {pending ? "Laddar upp…" : submitLabel}
+            {pending ? status || "Laddar upp…" : submitLabel}
           </button>
         </form>
       )}
 
       {error && <p className="text-sm text-danger">{error}</p>}
       <p className="text-xs text-muted">
-        Stödjer JPEG, PNG, HEIC/HEIF (iPhone), WebP m.fl.
+        Bilder komprimeras automatiskt innan uppladdning (max ca 2048 px).
       </p>
     </div>
   );
