@@ -38,10 +38,15 @@ export function AppHeader({
     const onKey = (e: KeyboardEvent) => {
       if (e.key === "Escape") setOpen(false);
     };
+    const onResize = () => {
+      if (window.matchMedia("(min-width: 768px)").matches) setOpen(false);
+    };
     document.addEventListener("keydown", onKey);
+    window.addEventListener("resize", onResize);
     document.body.style.overflow = "hidden";
     return () => {
       document.removeEventListener("keydown", onKey);
+      window.removeEventListener("resize", onResize);
       document.body.style.overflow = "";
     };
   }, [open]);
@@ -90,33 +95,35 @@ export function AppHeader({
           </form>
         </nav>
 
-        {/* Mobile burger */}
-        <button
-          type="button"
-          className="btn btn-secondary px-3 py-2 md:hidden"
-          aria-expanded={open}
-          aria-controls={panelId}
-          aria-label={open ? "Stäng meny" : "Öppna meny"}
-          onClick={() => setOpen((v) => !v)}
-        >
-          <span className="relative block h-4 w-5" aria-hidden>
-            <span
-              className={`absolute left-0 top-0 h-0.5 w-full rounded bg-brand-deep transition ${
-                open ? "top-1.5 rotate-45" : ""
-              }`}
-            />
-            <span
-              className={`absolute left-0 top-1.5 h-0.5 w-full rounded bg-brand-deep transition ${
-                open ? "opacity-0" : ""
-              }`}
-            />
-            <span
-              className={`absolute left-0 top-3 h-0.5 w-full rounded bg-brand-deep transition ${
-                open ? "top-1.5 -rotate-45" : ""
-              }`}
-            />
-          </span>
-        </button>
+        {/* Mobile burger — wrapper so .btn display can't override md:hidden */}
+        <div className="md:hidden">
+          <button
+            type="button"
+            className="btn btn-secondary px-3 py-2"
+            aria-expanded={open}
+            aria-controls={panelId}
+            aria-label={open ? "Stäng meny" : "Öppna meny"}
+            onClick={() => setOpen((v) => !v)}
+          >
+            <span className="relative block h-4 w-5" aria-hidden>
+              <span
+                className={`absolute left-0 top-0 h-0.5 w-full rounded bg-brand-deep transition ${
+                  open ? "top-1.5 rotate-45" : ""
+                }`}
+              />
+              <span
+                className={`absolute left-0 top-1.5 h-0.5 w-full rounded bg-brand-deep transition ${
+                  open ? "opacity-0" : ""
+                }`}
+              />
+              <span
+                className={`absolute left-0 top-3 h-0.5 w-full rounded bg-brand-deep transition ${
+                  open ? "top-1.5 -rotate-45" : ""
+                }`}
+              />
+            </span>
+          </button>
+        </div>
       </div>
 
       {open && (
